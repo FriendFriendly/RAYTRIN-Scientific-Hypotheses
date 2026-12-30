@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Принцип Хладни // Симулятор полевой самоорганизации диполей</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0e1525;
+    --border: rgba(212, 175, 55, 0.35);
+    --gold: #d4af37;
+    --gold-light: #f3e5ab;
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --rose: #fb7185;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    padding: 11px 14px 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(180deg, #0b1120 0%, #070b14 100%);
+  }
+
+  .brand {
+    font-weight: 800;
+    font-size: 14.5px;
+    letter-spacing: 0.8px;
+    color: var(--gold-light);
+  }
+
+  .brand span {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--cyan);
+    letter-spacing: 0.3px;
+  }
+
+  .badge-dipole {
+    font-family: monospace;
+    font-size: 10px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--gold);
+    color: var(--gold-light);
+    background: rgba(212, 175, 55, 0.12);
+    text-align: right;
+  }
+
+  .tabs {
+    display: flex;
+    padding: 6px 10px 0;
+    gap: 6px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 7px 4px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .tab-btn.active {
+    color: var(--gold-light);
+    border-bottom-color: var(--gold);
+  }
+
+  .view {
+    display: none;
+    flex: 1;
+    padding: 10px 12px 18px;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .view.active {
+    display: flex;
+  }
+
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    height: 275px;
+    background: radial-gradient(circle at center, #101a2e 0%, #060911 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .hud-top {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    font-family: monospace;
+    font-size: 10px;
+  }
+
+  .hud-pill {
+    background: rgba(7, 11, 20, 0.82);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 3px 6px;
+    border-radius: 4px;
+    color: var(--cyan);
+  }
+
+  .hud-pill.gold {
+    border-color: rgba(212, 175, 55, 0.45);
+    color: var(--gold-light);
+  }
+
+  .hud-bottom {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    font-family: monospace;
+    font-size: 9.5px;
+    color: var(--muted);
+    background: rgba(7, 11, 20, 0.72);
+    padding: 3px 7px;
+    border-radius: 4px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+
+  .card-title {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--cyan);
+    font-weight: 700;
+    margin-bottom: 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 7px;
+  }
+
+  .slider-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .slider-head strong {
+    color: var(--gold-light);
+    font-family: monospace;
+  }
+
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--gold);
+    height: 6px;
+    background: #1e293b;
+    border-radius: 4px;
+  }
+
+  .btn-group {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .seg-btn {
+    background: #080d17;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: var(--text);
+    padding: 7px 4px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: 0.15s;
+  }
+
+  .seg-btn small {
+    display: block;
+    font-size: 8.8px;
+    color: var(--muted);
+    font-weight: 400;
+    margin-top: 2px;
+  }
+
+  .seg-btn.active {
+    background: rgba(212, 175, 55, 0.18);
+    border-color: var(--gold);
+    color: var(--gold-light);
+  }
+
+  .seg-btn.active small {
+    color: #fde68a;
+  }
+
+  .action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 7px;
+  }
+
+  .act-btn {
+    padding: 8px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--cyan);
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--cyan);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .act-btn.gold {
+    border-color: var(--gold);
+    background: rgba(212, 175, 55, 0.16);
+    color: var(--gold-light);
+  }
+
+  .status-bar {
+    font-family: monospace;
+    font-size: 10.2px;
+    background: #05080f;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 6px;
+    padding: 6px 8px;
+    color: #cbd5e1;
+    line-height: 1.35;
+  }
+
+  /* MATRIX CARDS */
+  .m-card {
+    background: var(--panel);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-left: 3px solid var(--gold);
+    border-radius: 8px;
+    padding: 10px 11px;
+  }
+
+  .m-title {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--gold-light);
+    margin-bottom: 5px;
+  }
+
+  .m-row {
+    font-size: 11.3px;
+    line-height: 1.4;
+    margin-bottom: 4px;
+    color: #cbd5e1;
+  }
+
+  .m-row strong.bar { color: var(--rose); }
+  .m-row strong.sol { color: var(--emerald); }
+  .m-row strong.ref { color: var(--cyan); }
+
+  footer {
+    text-align: center;
+    font-size: 9.8px;
+    color: var(--muted);
+    padding: 8px 10px 14px;
+    border-top: 1px solid rgba(148, 163, 184, 0.12);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    ПРИНЦИП ХЛАДНИ
+    <span>Полевая самоорганизация диполей тубулина</span>
+  </div>
+  <div class="badge-dipole">μ = 1000–1700 Д<br>U(x,y) → 0 (Узлы)</div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('sim', this)">🌊 Стоячие волны</button>
+  <button class="tab-btn" onclick="switchTab('matrix', this)">🧬 4 Барьера теории</button>
+</div>
+
+<!-- ВКЛАДКА 1: СИМУЛЯТОР ХЛАДНИ -->
+<div id="view-sim" class="view active">
+  <div class="canvas-box">
+    <canvas id="chladniCanvas"></canvas>
+    <div class="hud-top">
+      <div class="hud-pill" id="hud-mode">МОДА: (n=3, m=5)</div>
+      <div class="hud-pill gold" id="hud-vagus">ВАГУС: КОГЕРЕНТНОСТЬ</div>
+    </div>
+    <div class="hud-bottom">
+      <span id="hud-order">Упорядоченность диполей: 94%</span>
+      <span>T ≈ 310 K (37°C)</span>
+    </div>
+  </div>
+
+  <!-- СОСТОЯНИЕ НАБЛЮДАТЕЛЯ (ВАГУС / ШУМ) -->
+  <div class="card">
+    <div class="card-title">
+      <span>Контур «Наблюдателя» (Вегетативный тонус и Поле)</span>
+      <span style="color:var(--gold-light); font-family:monospace;">1000–1700 Д</span>
+    </div>
+    <div class="btn-group" id="vagus-group">
+      <button class="seg-btn" onclick="setRegime('chaos', this)">
+        Тепловой шум
+        <small>Декогеренция (kT)</small>
+      </button>
+      <button class="seg-btn active" onclick="setRegime('coherent', this)">
+        Резонанс Вагуса
+        <small>Гидратный каркас</small>
+      </button>
+      <button class="seg-btn" onclick="setRegime('hyper', this)">
+        Глубокий фокус
+        <small>Жёсткие узлы Хладни</small>
+      </button>
+    </div>
+  </div>
+
+  <!-- ЧАСТОТНЫЕ МОДЫ СТОЯЧЕЙ ВОЛНЫ -->
+  <div class="card">
+    <div class="card-title">
+      <span>Геометрия стоячих волн митохондриального поля</span>
+      <span style="color:var(--muted); font-size:9.5px;">cos(nπx)cos(mπy) − cos(mπx)cos(nπy)</span>
+    </div>
+    <div class="slider-row">
+      <div class="slider-head">
+        <span>Продольная гармоника (n)</span>
+        <strong id="val-n">3</strong>
+      </div>
+      <input type="range" id="sliderN" min="1" max="8" value="3" oninput="updateModes()">
+    </div>
+    <div class="slider-row">
+      <div class="slider-head">
+        <span>Поперечная гармоника (m)</span>
+        <strong id="val-m">5</strong>
+      </div>
+      <input type="range" id="sliderM" min="2" max="9" value="5" oninput="updateModes()">
+    </div>
+    <div class="action-row">
+      <button class="act-btn" onclick="scatterDipoles()">⚡ Тепловой импульс</button>
+      <button class="act-btn gold" onclick="presetHarmony()">✨ Гармония (3 : 5)</button>
+    </div>
+  </div>
+
+  <div class="status-bar" id="status-txt">
+    [САМООРГАНИЗАЦИЯ] Диполи тубулина (1000–1700 Д) выстраиваются вдоль узловых линий стоячей волны, преодолевая тепловой шум среды за счёт гидратных оболочек.
+  </div>
+</div>
+
+<!-- ВКЛАДКА 2: 4 КРИТИЧЕСКИЕ УЯЗВИМОСТИ -->
+<div id="view-matrix" class="view">
+  <div class="m-card">
+    <div class="m-title">1. Декогеренция в живой среде</div>
+    <div class="m-row"><strong class="bar">Научный барьер:</strong> Тепловой шум клетки разрушает тонкие физические состояния за фемтосекунды.</div>
+    <div class="m-row"><strong class="sol">Решение теории:</strong> Структурированные гидратные оболочки мембран и нелинейные фонон-электронные резонансы поддерживают когерентный перенос энергии при 37°C.</div>
+    <div class="m-row"><strong class="ref">Базис:</strong> Квантовая биология фотосинтетических комплексов и криптохромов (Engel et al., 2007; Lambert et al., 2013).</div>
+  </div>
+
+  <div class="m-card">
+    <div class="m-title">2. Метаболизм и эпигенетика</div>
+    <div class="m-row"><strong class="bar">Научный барьер:</strong> Пул доноров метильных групп (SAM) системно гомеостатирован и не действует избирательно.</div>
+    <div class="m-row"><strong class="sol">Решение теории:</strong> Конкурентное ингибирование деметилаз TET1–3 интермедиатами цикла Кребса (сукцинат/фумарат) при высокой структурной уязвимости CpG-островков промоторов OXTR и AVPR1A.</div>
+    <div class="m-row"><strong class="ref">Базис:</strong> Метаболическая эпигенетика и ретроградная сигнализация митохондрий (Tahiliani et al., 2009; Xiao et al., 2012).</div>
+  </div>
+
+  <div class="m-card">
+    <div class="m-title">3. Проблема «Наблюдателя»</div>
+    <div class="m-row"><strong class="bar">Научный барьер:</strong> В физике наблюдатель — это измерительный прибор, а не субъективное сознание.</div>
+    <div class="m-row"><strong class="sol">Решение теории:</strong> Внимание и состояние субъекта материализуются через вегетативный тонус (вагус), электромагнитное поле сердца и газодинамику крови (эффект Вериго — Бора).</div>
+    <div class="m-row"><strong class="ref">Базис:</strong> Психофизиология вегетативной регуляции и биофизика тканевого дыхания.</div>
+  </div>
+
+  <div class="m-card">
+    <div class="m-title">4. Масштабирование (клетка → поведение)</div>
+    <div class="m-row"><strong class="bar">Научный барьер:</strong> Микротрубочки слишком нестабильны, чтобы работать как жёсткие «квантовые провода».</div>
+    <div class="m-row"><strong class="sol">Решение теории:</strong> Полевая самоорганизация (принцип Хладни): диполи тубулина (1000–1700 Д) выстраиваются вдоль силовых линий и узлов стоячих волн митохондриального поля, задавая геометрию нейропластичности.</div>
+    <div class="m-row"><strong class="ref">Базис:</strong> Электромеханика цитоскелета и биофизика дипольных структур тубулина (Tyner et al., 2007; Craddock et al., 2014).</div>
+  </div>
+</div>
+
+<footer>
+  Верифицирующая матрица теории // Автор: Светлана Тимофеевна Красильникова
+</footer>
+
+<script>
+  const canvas = document.getElementById('chladniCanvas');
+  const ctx = canvas.getContext('2d');
+
+  let modeN = 3;
+  let modeM = 5;
+  let thermalNoise = 0.004;
+  let attractionForce = 0.018;
+  let regime = 'coherent';
+  let phase = 0;
+
+  // 420 Tubulin Dipoles (each has position x,y in [-1, 1] and orientation angle)
+  const NUM_DIPOLES = 420;
+  const dipoles = [];
+
+  function initDipoles() {
+    dipoles.length = 0;
+    for (let i = 0; i < NUM_DIPOLES; i++) {
+      dipoles.push({
+        x: (Math.random() * 2 - 1) * 0.92,
+        y: (Math.random() * 2 - 1) * 0.92,
+        ang: Math.random() * Math.PI * 2,
+        vx: 0,
+        vy: 0
+      });
+    }
+  }
+  initDipoles();
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-' + tab).classList.add('active');
+  }
+
+  function setRegime(r, btn) {
+    regime = r;
+    document.querySelectorAll('#vagus-group .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    if (r === 'chaos') {
+      thermalNoise = 0.028;
+      attractionForce = 0.002;
+      document.getElementById('hud-vagus').textContent = 'ШУМ: ДЕКОГЕРЕНЦИЯ';
+      document.getElementById('status-txt').textContent = '[ДЕКОГЕРЕНЦИЯ] Высокий тепловой шум разрушает стоячую волну: диполи тубулина движутся хаотично без сборки архитектуры.';
+    } else if (r === 'coherent') {
+      thermalNoise = 0.0045;
+      attractionForce = 0.018;
+      document.getElementById('hud-vagus').textContent = 'ВАГУС: КОГЕРЕНТНОСТЬ';
+      document.getElementById('status-txt').textContent = '[РЕЗОНАНС] Гидратные оболочки и фонон-электронный резонанс стабилизируют поле: диполи выстраиваются вдоль узлов Хладни.';
+    } else {
+      thermalNoise = 0.0012;
+      attractionForce = 0.032;
+      document.getElementById('hud-vagus').textContent = 'ФОКУС: КРИСТАЛЛИЗАЦИЯ';
+      document.getElementById('status-txt').textContent = '[МАКСИМАЛЬНЫЙ ПОРЯДОК] Высокая когерентность поля сердца и вагуса: жёсткая сборка дипольной геометрии нейропластичности.';
+    }
+  }
+
+  function updateModes() {
+    modeN = parseInt(document.getElementById('sliderN').value, 10);
+    modeM = parseInt(document.getElementById('sliderM').value, 10);
+    if (modeN === modeM) {
+      modeM = modeN < 9 ? modeN + 1 : modeN - 1;
+      document.getElementById('sliderM').value = modeM;
+    }
+    document.getElementById('val-n').textContent = modeN;
+    document.getElementById('val-m').textContent = modeM;
+    document.getElementById('hud-mode').textContent = `МОДА: (n=${modeN}, m=${modeM})`;
+  }
+
+  function scatterDipoles() {
+    for (let d of dipoles) {
+      d.vx += (Math.random() - 0.5) * 0.14;
+      d.vy += (Math.random() - 0.5) * 0.14;
+    }
+    document.getElementById('status-txt').textContent = '[ТЕПЛОВОЙ ИМПУЛЬС] Внесено возмущение kT — наблюдайте самоорганизацию диполей обратно в узлы стоячей волны!';
+  }
+
+  function presetHarmony() {
+    modeN = 3;
+    modeM = 5;
+    document.getElementById('sliderN').value = 3;
+    document.getElementById('sliderM').value = 5;
+    updateModes();
+    setRegime('coherent', document.querySelectorAll('#vagus-group .seg-btn')[1]);
+  }
+
+  function chladniValue(x, y) {
+    // Classic 2D Chladni standing wave equation on [-1, 1]^2
+    const u = (x + 1) * 0.5;
+    const v = (y + 1) * 0.5;
+    return Math.cos(modeN * Math.PI * u) * Math.cos(modeM * Math.PI * v) -
+           Math.cos(modeM * Math.PI * u) * Math.cos(modeN * Math.PI * v);
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function animate() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    phase += 0.03;
+
+    // 1. Subtle Standing Wave Field Background
+    const gridCols = 28;
+    const gridRows = 22;
+    const cellW = w / gridCols;
+    const cellH = h / gridRows;
+
+    for (let gx = 0; gx < gridCols; gx++) {
+      for (let gy = 0; gy < gridRows; gy++) {
+        const nx = (gx + 0.5) / gridCols * 2 - 1;
+        const ny = (gy + 0.5) / gridRows * 2 - 1;
+        const val = chladniValue(nx, ny);
+        const absVal = Math.abs(val);
+        if (absVal < 0.14) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${(0.14 - absVal) * 0.65})`;
+          ctx.fillRect(gx * cellW, gy * cellH, cellW, cellH);
+        }
+      }
+    }
+
+    // 2. Update & Draw Tubulin Dipoles (1000-1700 D)
+    const eps = 0.015;
+    let lockedCount = 0;
+
+    for (let d of dipoles) {
+      const f0 = chladniValue(d.x, d.y);
+      const e0 = f0 * f0;
+
+      // Gradient of squared amplitude E = f^2 (pushes particles to nodal lines where f = 0)
+      const fx = chladniValue(d.x + eps, d.y);
+      const fy = chladniValue(d.x, d.y + eps);
+      const gx = (fx * fx - e0) / eps;
+      const gy = (fy * fy - e0) / eps;
+
+      d.vx = d.vx * 0.82 - gx * attractionForce * 0.04 + (Math.random() - 0.5) * thermalNoise;
+      d.vy = d.vy * 0.82 - gy * attractionForce * 0.04 + (Math.random() - 0.5) * thermalNoise;
+
+      d.x += d.vx;
+      d.y += d.vy;
+
+      // Keep within membrane bounds
+      if (d.x < -0.95) { d.x = -0.95; d.vx *= -0.5; }
+      if (d.x > 0.95)  { d.x = 0.95;  d.vx *= -0.5; }
+      if (d.y < -0.95) { d.y = -0.95; d.vy *= -0.5; }
+      if (d.y > 0.95)  { d.y = 0.95;  d.vy *= -0.5; }
+
+      // Align dipole tangent to nodal line (perpendicular to gradient)
+      const targetAng = Math.atan2(-gx, gy);
+      d.ang += Math.sin(targetAng - d.ang) * 0.25 + (Math.random() - 0.5) * thermalNoise * 6;
+
+      const isLocked = Math.abs(f0) < 0.16;
+      if (isLocked) lockedCount++;
+
+      const px = (d.x + 1) * 0.5 * w;
+      const py = (d.y + 1) * 0.5 * h;
+      const len = isLocked ? 5.5 : 4.2;
+
+      const dx = Math.cos(d.ang) * len;
+      const dy = Math.sin(d.ang) * len;
+
+      // Draw dipolar rod (+ pole gold, - pole cyan)
+      ctx.beginPath();
+      ctx.moveTo(px - dx, py - dy);
+      ctx.lineTo(px + dx, py + dy);
+      ctx.strokeStyle = isLocked ? '#f3e5ab' : 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = isLocked ? 1.8 : 1.1;
+      ctx.stroke();
+
+      if (isLocked) {
+        ctx.beginPath();
+        ctx.arc(px + dx, py + dy, 1.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fill();
+      }
+    }
+
+    const orderPct = Math.min(99, Math.round((lockedCount / NUM_DIPOLES) * 100));
+    document.getElementById('hud-order').textContent = `Упорядоченность диполей: ${orderPct}%`;
+
+    requestAnimationFrame(animate);
+  }
+
+  animate();
+</script>
+</body>
+</html>
